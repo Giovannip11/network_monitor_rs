@@ -1,0 +1,21 @@
+[package]
+name = "tui"
+version.workspace = true
+edition.workspace = true
+
+[[bin]]
+name = "network-monitor-tui"
+path = "src/main.rs"
+
+[dependencies]
+common = { workspace = true }
+storage = { workspace = true }
+scanner = { workspace = true }
+monitor = { workspace = true }
+device_manager = { workspace = true }
+events = { workspace = true }
+analysis = { workspace = true }
+config = { workspace = true }
+report = { workspace = true }
+ratatui = "0.28"
+crossterm = "0.28"

@@ -1,0 +1,13 @@
+[package]
+name = "scanner"
+version.workspace = true
+edition.workspace = true
+build = "build.rs"
+
+[dependencies]
+common = { workspace = true }
+rayon = "1"
+
+[build-dependencies]
+cc = "1"
+# bindgen = "0.69"  # uncomment once netcore.h stabilizes and auto-binding is wanted

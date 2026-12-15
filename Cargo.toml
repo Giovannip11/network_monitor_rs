@@ -1,0 +1,30 @@
+[workspace]
+resolver = "2"
+members = [
+    "interface/tui",
+    "interface/cli",
+    "interface/config",
+    "interface/report",
+    "logic/scanner",
+    "logic/monitor",
+    "logic/device_manager",
+    "logic/events",
+    "logic/storage",
+    "logic/analysis",
+    "logic/common",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+
+[workspace.dependencies]
+common = { path = "logic/common" }
+storage = { path = "logic/storage" }
+scanner = { path = "logic/scanner" }
+monitor = { path = "logic/monitor" }
+device_manager = { path = "logic/device_manager" }
+events = { path = "logic/events" }
+analysis = { path = "logic/analysis" }
+config = { path = "interface/config" }
+report = { path = "interface/report" }
