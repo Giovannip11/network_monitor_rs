@@ -3,7 +3,7 @@ mod event;
 mod ui;
 mod widgets;
 
-use app::{App, Screen, ScanMessage};
+use app::{App, ScanMessage, Screen, START_MENU};
 use crossterm::event::{KeyCode, KeyEventKind};
 use crossterm::{
     execute,
@@ -21,18 +21,8 @@ fn main() -> std::io::Result<()> {
     let app_config = config::AppConfig::load(&root)?;
 
     {
-        let mut conn = storage::open(&app_config.db_path).expect("open db");
-        storage::init_db(&mut conn).expect("init db");
-    }
-
-    if !scanner::has_raw_socket_privileges() {
-        eprintln!(
-            "network-monitor-tui needs raw-socket privileges to scan the network.\n\
-             Run with sudo, or grant the capability once:\n\
-             sudo setcap cap_net_raw,cap_net_admin=eip {}",
-            std::env::current_exe()?.display()
-        );
-        std::process::exit(1);
+        let conn = storage::open(&app_config.db_path).expect("open db");
+        storage::init_db(&conn).expect("init db");
     }
 
     enable_raw_mode()?;
@@ -58,7 +48,7 @@ fn run<B: ratatui::backend::Backend>(
     while !app.should_quit {
         terminal.draw(|frame| ui::draw(frame, app))?;
 
-        match next_event(Duration::from_millis(200))? {
+        match next_event(Duration::from_millis(120))? {
             AppEvent::Key(key) if key.kind == KeyEventKind::Press => {
                 handle_key(app, key.code, db_path)
             }
@@ -70,13 +60,21 @@ fn run<B: ratatui::backend::Backend>(
 }
 
 fn handle_key(app: &mut App, code: KeyCode, db_path: &std::path::Path) {
+    if app.screen == Screen::Start {
+        handle_start_key(app, code, db_path);
+        return;
+    }
+
     match code {
         KeyCode::Char('q') => app.should_quit = true,
-        KeyCode::Char('1') => app.screen = Screen::Dashboard,
-        KeyCode::Char('2') => app.screen = Screen::ScanControl,
-        KeyCode::Char('3') => app.screen = Screen::Alerts,
-        KeyCode::Char('4') => app.screen = Screen::Reports,
-        KeyCode::Char('5') => app.screen = Screen::Settings,
+        KeyCode::Esc => app.goto(Screen::Start),
+        KeyCode::Char('1') => app.goto(Screen::Dashboard),
+        KeyCode::Char('2') => app.goto(Screen::ScanControl),
+        KeyCode::Char('3') => app.goto(Screen::Alerts),
+        KeyCode::Char('4') => app.goto(Screen::Reports),
+        KeyCode::Char('5') => app.goto(Screen::Settings),
+        KeyCode::Tab => cycle_tab(app, 1),
+        KeyCode::BackTab => cycle_tab(app, -1),
         KeyCode::Char('r') if !app.scanning => start_scan(app, db_path),
         KeyCode::Char('c') if app.scanning => {
             app.cancel.cancel();
@@ -86,15 +84,55 @@ fn handle_key(app: &mut App, code: KeyCode, db_path: &std::path::Path) {
     }
 }
 
+fn handle_start_key(app: &mut App, code: KeyCode, db_path: &std::path::Path) {
+    match code {
+        KeyCode::Char('q') => app.should_quit = true,
+        KeyCode::Up => {
+            app.start_selected = app
+                .start_selected
+                .checked_sub(1)
+                .unwrap_or(START_MENU.len() - 1);
+        }
+        KeyCode::Down => {
+            app.start_selected = (app.start_selected + 1) % START_MENU.len();
+        }
+        KeyCode::Enter => match app.start_selected {
+            0 => {
+                app.goto(Screen::ScanControl);
+                start_scan(app, db_path);
+            }
+            1 => app.goto(Screen::Dashboard),
+            2 => app.goto(Screen::Settings),
+            3 => app.should_quit = true,
+            _ => {}
+        },
+        _ => {}
+    }
+}
+
+fn cycle_tab(app: &mut App, direction: i32) {
+    let idx = Screen::TABS
+        .iter()
+        .position(|(s, _)| *s == app.screen)
+        .unwrap_or(0) as i32;
+    let len = Screen::TABS.len() as i32;
+    let next = ((idx + direction).rem_euclid(len)) as usize;
+    app.goto(Screen::TABS[next].0);
+}
+
 fn start_scan(app: &mut App, db_path: &std::path::Path) {
     if app.network_cidr.is_empty() {
         app.status_line = "No network detected — can't scan.".to_string();
+        return;
+    }
+    if app.scanning {
         return;
     }
 
     let (tx, rx) = mpsc::channel();
     app.scan_rx = Some(rx);
     app.scanning = true;
+    app.scan_started_at = Some(std::time::Instant::now());
     app.status_line = format!("Scanning {}...", app.network_cidr);
     app.cancel = common::concurrency::CancelToken::new();
 
@@ -119,6 +157,13 @@ fn run_scan_pipeline(
     known_devices: Vec<common::Device>,
     db_path: &std::path::Path,
 ) -> Result<(Vec<common::Device>, Vec<common::Event>), String> {
+    if !scanner::has_raw_socket_privileges() {
+        return Err(
+            "missing raw-socket privileges — run as root or `setcap cap_net_raw,cap_net_admin=eip`"
+                .to_string(),
+        );
+    }
+
     let scanned = scanner::scan_network(cidr, cancel)?;
     let merged = device_manager::merge(&known_devices, scanned);
 

@@ -140,7 +140,6 @@ pub fn scan_host(iface: &Interface, ip: &str, mac: &str) -> Option<Device> {
 pub fn scan_network(cidr: &str, cancel: &CancelToken) -> Result<Vec<Device>, String> {
     let iface = default_interface()?;
     let hosts = discover_hosts(&iface, cidr);
-    eprintln!("[debug] discovered {} host(s): {:?}", hosts.len(), hosts.iter().map(|h| &h.ip).collect::<Vec<_>>());
 
     if cancel.is_cancelled() {
         return Ok(Vec::new());
