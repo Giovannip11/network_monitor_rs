@@ -1,9 +1,0 @@
-[package]
-name = "analysis"
-version.workspace = true
-edition.workspace = true
-
-[dependencies]
-common = { workspace = true }
-storage = { workspace = true }
-rusqlite = { version = "0.31", features = ["bundled"] }

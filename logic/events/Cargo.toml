@@ -1,8 +1,0 @@
-[package]
-name = "events"
-version.workspace = true
-edition.workspace = true
-
-[dependencies]
-common = { workspace = true }
-monitor = { workspace = true }

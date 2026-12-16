@@ -1,7 +1,0 @@
-[package]
-name = "device_manager"
-version.workspace = true
-edition.workspace = true
-
-[dependencies]
-common = { workspace = true }

@@ -1,20 +1,45 @@
 # network_monitor_rs
 
-Reescrita em Rust + C do projeto `network_monitor` (Python), organizada em 3 camadas:
+Reescrita em Rust + C do projeto `network_monitor` (Python). Um crate único
+(`network_monitor`) com dois binários, organizado por responsabilidade:
 
 ```
-interface/   (Rust)  tui, cli, config, report
-logic/       (Rust)  scanner, monitor, device_manager, events, storage, analysis, common
-lowlevel/    (C)     sockets, packet_capture, arp, interfaces, syscalls
+src/
+├── lib.rs              # declara os módulos abaixo
+├── common/             # tipos compartilhados (Device, Event...), concorrência, logger
+├── config.rs           # paths + detecção de rede local
+├── scanner/            # wrapper seguro sobre o C (mod.rs + ffi.rs)
+├── monitor.rs          # diff entre snapshots de dispositivos
+├── device_manager.rs   # merge/classificação de dispositivos
+├── events.rs           # eventos/alertas a partir do diff
+├── storage.rs          # SQLite (único módulo que toca o banco)
+├── analysis.rs         # estatísticas sobre o histórico
+├── report.rs           # geração de PDF
+└── bin/
+    ├── cli.rs           # interface não-interativa
+    └── tui/             # interface TUI (ratatui + crossterm)
+        ├── main.rs, app.rs, event.rs
+        ├── ui/           # telas: start, dashboard, scan, alerts, reports, settings
+        └── widgets/      # componentes reutilizáveis: tabela, header, status bar
+
+lowlevel/                # C: ARP discovery + SYN scan via raw sockets/libpcap
+├── include/netcore.h     # única API pública exposta ao Rust
+└── src/*.c
 ```
 
-Regra de dependência: `interface -> logic -> lowlevel`, nunca o inverso.
-Único ponto de FFI: `logic/scanner/src/ffi.rs`.
+Por que um crate só: o projeto ainda é pequeno (os módulos de lógica têm
+20-100 linhas cada) — dividir isso em crates separados só adicionava
+`Cargo.toml` repetidos e indireção sem ganho real de isolamento. A separação
+que importa de verdade é por linguagem: C fica isolado em `lowlevel/`, e o
+único ponto de FFI é `src/scanner/ffi.rs`. Se algum módulo crescer a ponto de
+justificar compilação independente ou reuso em outro binário, promovê-lo a
+crate próprio nesse ponto é uma extração mecânica.
 
 ## Status
 
-Esqueleto inicial — assinaturas e estrutura de módulos definidas, implementações
-marcadas com `TODO`. Nada aqui ainda faz scan de rede de verdade.
+TUI navegável (tela inicial, abas, tabela de dispositivos, alertas) com o
+pipeline de scan plugado. O SYN scan em C ainda trava em alguns cenários
+depois do ARP discovery — pendente de depuração.
 
 ## Build
 
@@ -27,4 +52,10 @@ cargo build
 ```bash
 cargo run --bin network-monitor-tui
 cargo run --bin network-monitor-cli -- scan
+```
+
+O scan real usa raw sockets, então precisa de root ou da capability:
+
+```bash
+sudo setcap cap_net_raw,cap_net_admin=eip target/release/network-monitor-tui
 ```

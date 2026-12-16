@@ -1,30 +1,29 @@
-[workspace]
-resolver = "2"
-members = [
-    "interface/tui",
-    "interface/cli",
-    "interface/config",
-    "interface/report",
-    "logic/scanner",
-    "logic/monitor",
-    "logic/device_manager",
-    "logic/events",
-    "logic/storage",
-    "logic/analysis",
-    "logic/common",
-]
-
-[workspace.package]
+[package]
+name = "network_monitor"
 version = "0.1.0"
 edition = "2021"
+build = "build.rs"
 
-[workspace.dependencies]
-common = { path = "logic/common" }
-storage = { path = "logic/storage" }
-scanner = { path = "logic/scanner" }
-monitor = { path = "logic/monitor" }
-device_manager = { path = "logic/device_manager" }
-events = { path = "logic/events" }
-analysis = { path = "logic/analysis" }
-config = { path = "interface/config" }
-report = { path = "interface/report" }
+[lib]
+name = "network_monitor"
+path = "src/lib.rs"
+
+[[bin]]
+name = "network-monitor-tui"
+path = "src/bin/tui/main.rs"
+
+[[bin]]
+name = "network-monitor-cli"
+path = "src/bin/cli.rs"
+
+[dependencies]
+rusqlite = { version = "0.31", features = ["bundled"] }
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+rayon = "1"
+clap = { version = "4", features = ["derive"] }
+ratatui = "0.28"
+crossterm = "0.28"
+printpdf = "0.7"
+
+[build-dependencies]
+cc = "1"
